@@ -42,11 +42,26 @@ export DATABRICKS_CLIENT_SECRET="<your-service-principal-client-secret>"
 ```
 
 ### 2. Configure the Environment
-Edit `environments/dev/terraform.tfvars` and replace the placeholder values:
-* `databricks_account_id`: Your Databricks account UUID.
-* `root_bucket_name`: A globally unique S3 bucket name.
-* `subnets`: Non-overlapping CIDR blocks within your VPC CIDR (`10.0.0.0/16` by default) for each Availability Zone.
-* *(Optional)* `create_vpc = false` and `vpc_id = "vpc-..."` if deploying into an existing VPC.
+Edit `environments/dev/terraform.tfvars`:
+
+#### Required Inputs (Must Change)
+| Variable | Description | Where to Get It |
+| :--- | :--- | :--- |
+| `databricks_account_id` | Your Databricks Account UUID | Databricks Account Console (`accounts.cloud.databricks.com`) |
+| `root_bucket_name` | Globally unique S3 bucket name | Choose any unique lowercase name (e.g., `myorg-dbx-dev-root`) |
+
+#### Pre-Configured Inputs (Have Working Defaults)
+| Variable | Default | Notes |
+| :--- | :--- | :--- |
+| `resource_prefix` | `"dbx-dev"` | Prefix for all AWS resource names |
+| `workspace` | `"dev-workspace"` | Databricks workspace name |
+| `aws_region` | `"us-east-1"` | AWS region to deploy into |
+| `create_vpc` | `true` | Set `false` + provide `vpc_id` if using an existing VPC |
+| `vpc_cidr` | `"10.0.0.0/16"` | CIDR block for the new VPC |
+| `subnets` | 2 AZs (`us-east-1a`, `us-east-1b`) | Private + NAT subnet CIDRs inside `vpc_cidr` |
+| `single_nat_gateway` | `true` | `true` = 1 shared NAT (dev); `false` = 1 per AZ (prod HA) |
+| `force_destroy` | `true` | `true` = easy cleanup (dev); `false` = protect data (prod) |
+| `vpc_endpoints` | `s3 = true` | Optional `sts` and `kinesis-streams` endpoints |
 
 *(Optional)* To use remote state, uncomment and fill in `environments/dev/backend.tf` with your S3 state bucket and DynamoDB lock table.
 
