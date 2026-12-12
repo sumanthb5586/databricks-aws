@@ -2,7 +2,8 @@ resource_prefix       = "dbx-dev"
 workspace             = "dev-workspace"
 databricks_account_id = "00000000-0000-0000-0000-000000000000" # Replace with your Databricks account UUID
 aws_region            = "us-east-1"
-vpc_id                = "vpc-xxxxxxxx"                # Replace with your VPC ID
+create_vpc            = true
+vpc_cidr              = "10.0.0.0/16"
 root_bucket_name      = "dbx-dev-root-storage-bucket" # Must be globally unique
 
 single_nat_gateway = true # Cost-saving for dev; set false in prod for HA

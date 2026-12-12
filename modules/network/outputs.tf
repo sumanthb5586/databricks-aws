@@ -22,3 +22,8 @@ output "main_route_table_ids" {
   description = "IDs of the main route tables for Databricks compute subnets"
   value       = [for _, r in aws_route_table.databricks_main_route_tables : r.id]
 }
+
+output "vpc_id" {
+  description = "ID of the VPC"
+  value       = local.vpc_id
+}

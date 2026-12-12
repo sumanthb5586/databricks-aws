@@ -7,6 +7,9 @@ locals {
   # Key by availability_zone so reordering/removing a subnet doesn't recreate others
   subnets_map = { for s in var.subnets : s.availability_zone => s }
 
+  vpc_id = var.create_vpc ? aws_vpc.this[0].id : var.vpc_id
+  igw_id = var.create_vpc ? aws_internet_gateway.this[0].id : data.aws_internet_gateway.default[0].id
+
   nat_azs = var.single_nat_gateway ? [var.subnets[0].availability_zone] : keys(local.subnets_map)
 
   all_endpoints = {
@@ -39,7 +42,31 @@ locals {
   }
 }
 
+resource "aws_vpc" "this" {
+  count = var.create_vpc ? 1 : 0
+
+  cidr_block           = var.vpc_cidr
+  enable_dns_support   = true
+  enable_dns_hostnames = true
+
+  tags = merge(var.default_tags, {
+    Name = "${var.resource_prefix}-${var.workspace}-vpc"
+  })
+}
+
+resource "aws_internet_gateway" "this" {
+  count = var.create_vpc ? 1 : 0
+
+  vpc_id = aws_vpc.this[0].id
+
+  tags = merge(var.default_tags, {
+    Name = "${var.resource_prefix}-${var.workspace}-igw"
+  })
+}
+
 data "aws_internet_gateway" "default" {
+  count = var.create_vpc ? 0 : 1
+
   filter {
     name   = "attachment.vpc-id"
     values = [var.vpc_id]
@@ -49,7 +76,7 @@ data "aws_internet_gateway" "default" {
 resource "aws_security_group" "this" {
   name        = "${var.resource_prefix}-${var.workspace}"
   description = "Security group for Databricks"
-  vpc_id      = var.vpc_id
+  vpc_id      = local.vpc_id
 
   dynamic "ingress" {
     for_each = local.sg_ingress_protocol
@@ -98,7 +125,7 @@ resource "aws_security_group" "this" {
 resource "aws_subnet" "databricks_subnets" {
   for_each = local.subnets_map
 
-  vpc_id            = var.vpc_id
+  vpc_id            = local.vpc_id
   cidr_block        = each.value.main_subnet_cidr_block
   availability_zone = each.value.availability_zone
 
@@ -110,7 +137,7 @@ resource "aws_subnet" "databricks_subnets" {
 resource "aws_subnet" "databricks_nat_subnets" {
   for_each = local.subnets_map
 
-  vpc_id            = var.vpc_id
+  vpc_id            = local.vpc_id
   cidr_block        = each.value.nat_subnet_cidr_block
   availability_zone = each.value.availability_zone
 
@@ -144,7 +171,7 @@ resource "aws_nat_gateway" "databricks_nat_gateways" {
 resource "aws_route_table" "databricks_main_route_tables" {
   for_each = local.subnets_map
 
-  vpc_id = var.vpc_id
+  vpc_id = local.vpc_id
 
   route {
     cidr_block     = "0.0.0.0/0"
@@ -159,11 +186,11 @@ resource "aws_route_table" "databricks_main_route_tables" {
 resource "aws_route_table" "databricks_nat_route_tables" {
   for_each = local.subnets_map
 
-  vpc_id = var.vpc_id
+  vpc_id = local.vpc_id
 
   route {
     cidr_block = "0.0.0.0/0"
-    gateway_id = data.aws_internet_gateway.default.id
+    gateway_id = local.igw_id
   }
 
   tags = merge(var.default_tags, {
@@ -189,7 +216,7 @@ module "vpc_endpoints" {
   source  = "terraform-aws-modules/vpc/aws//modules/vpc-endpoints"
   version = "~> 5.0"
 
-  vpc_id             = var.vpc_id
+  vpc_id             = local.vpc_id
   security_group_ids = [aws_security_group.this.id]
 
   endpoints = { for k, v in local.all_endpoints : k => v if try(var.vpc_endpoints[k], false) }

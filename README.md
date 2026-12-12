@@ -26,7 +26,7 @@ Modular Terraform configuration to deploy an AWS Databricks workspace inside a c
 
 1. **Terraform** `>= 1.1.2` installed.
 2. **AWS CLI** configured with permissions to create IAM, S3, VPC subnets, NAT Gateways, EIPs, and Security Groups.
-3. **Existing AWS VPC** with an **Internet Gateway (IGW)** attached and available CIDR ranges for private + NAT subnets.
+3. **AWS VPC**: By default (`create_vpc = true` in `environments/dev/terraform.tfvars`), Terraform creates a new VPC (`10.0.0.0/16`) and Internet Gateway. If you want to use an existing VPC instead, set `create_vpc = false` and provide `vpc_id`.
 4. **Databricks Account** (Admin access) and a **Service Principal** (Client ID & Client Secret) for MWS authentication.
 
 ## Step-by-Step Deployment
@@ -44,9 +44,9 @@ export DATABRICKS_CLIENT_SECRET="<your-service-principal-client-secret>"
 ### 2. Configure the Environment
 Edit `environments/dev/terraform.tfvars` and replace the placeholder values:
 * `databricks_account_id`: Your Databricks account UUID.
-* `vpc_id`: Your target AWS VPC ID.
 * `root_bucket_name`: A globally unique S3 bucket name.
-* `subnets`: Non-overlapping CIDR blocks within your VPC for each Availability Zone.
+* `subnets`: Non-overlapping CIDR blocks within your VPC CIDR (`10.0.0.0/16` by default) for each Availability Zone.
+* *(Optional)* `create_vpc = false` and `vpc_id = "vpc-..."` if deploying into an existing VPC.
 
 *(Optional)* To use remote state, uncomment and fill in `environments/dev/backend.tf` with your S3 state bucket and DynamoDB lock table.
 

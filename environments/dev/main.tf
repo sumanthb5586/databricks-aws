@@ -3,6 +3,8 @@ module "network" {
 
   resource_prefix    = var.resource_prefix
   workspace          = var.workspace
+  create_vpc         = var.create_vpc
+  vpc_cidr           = var.vpc_cidr
   vpc_id             = var.vpc_id
   subnets            = var.subnets
   single_nat_gateway = var.single_nat_gateway
@@ -39,7 +41,7 @@ module "workspace" {
   databricks_account_id  = var.databricks_account_id
   aws_region             = var.aws_region
   cross_account_role_arn = module.iam.cross_account_role_arn
-  vpc_id                 = var.vpc_id
+  vpc_id                 = module.network.vpc_id
   subnet_ids             = module.network.subnet_ids
   security_group_ids     = [module.network.security_group_id]
   root_bucket_name       = module.storage.bucket_id
@@ -63,8 +65,19 @@ variable "aws_region" {
   type = string
 }
 
+variable "create_vpc" {
+  type    = bool
+  default = true
+}
+
+variable "vpc_cidr" {
+  type    = string
+  default = "10.0.0.0/16"
+}
+
 variable "vpc_id" {
-  type = string
+  type    = string
+  default = null
 }
 
 variable "root_bucket_name" {

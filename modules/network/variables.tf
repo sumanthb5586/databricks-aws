@@ -9,8 +9,9 @@ variable "workspace" {
 }
 
 variable "vpc_id" {
-  description = "ID of the VPC in which to provision the workspace"
+  description = "ID of an existing VPC (required when create_vpc is false)"
   type        = string
+  default     = null
 }
 
 variable "subnets" {
@@ -60,4 +61,16 @@ variable "default_tags" {
   description = "Default tags to apply to all resources"
   type        = map(string)
   default     = {}
+}
+
+variable "create_vpc" {
+  description = "Whether to create a new VPC and Internet Gateway instead of using an existing vpc_id"
+  type        = bool
+  default     = false
+}
+
+variable "vpc_cidr" {
+  description = "CIDR block for the new VPC when create_vpc is true"
+  type        = string
+  default     = "10.0.0.0/16"
 }
