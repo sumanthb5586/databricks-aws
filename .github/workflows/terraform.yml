@@ -1,5 +1,6 @@
 name: Terraform CI/CD
 
+# Run automatically on PRs/pushes to main (plan only), or manually for apply/destroy
 on:
   pull_request:
     branches: [main]
@@ -17,11 +18,13 @@ on:
           - apply
           - destroy
 
+# Permissions required for AWS OIDC federation, repo checkout, and PR access
 permissions:
   id-token: write
   contents: read
   pull-requests: write
 
+# Run all Terraform CLI commands from the dev environment directory
 defaults:
   run:
     working-directory: environments/dev
@@ -31,42 +34,52 @@ jobs:
     name: Terraform (${{ github.event.inputs.action || 'auto' }})
     runs-on: ubuntu-latest
 
+    # Databricks Account (MWS) Service Principal credentials for OAuth M2M
     env:
       DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
       DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
 
     steps:
+      # Check out repository code
       - name: Checkout
         uses: actions/checkout@v4
 
+      # Authenticate to AWS via GitHub Actions OIDC (no static AWS keys)
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: us-east-2
 
+      # Install Terraform >= 1.10 (required for S3 native use_lockfile = true)
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: "~> 1.11.0"
 
+      # Verify consistent Terraform formatting across all modules and environments
       - name: Terraform Format Check
         run: terraform fmt -check -recursive ../../
 
+      # Initialize providers, modules, and the S3 remote state backend
       - name: Terraform Init
         run: terraform init -input=false
 
+      # Validate Terraform syntax and internal configuration consistency
       - name: Terraform Validate
         run: terraform validate
 
+      # Preview infrastructure changes on PRs, pushes to main, or manual plan runs
       - name: Terraform Plan
         if: github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.action == 'plan')
         run: terraform plan -no-color -input=false
 
+      # Apply changes only when manually triggered via workflow_dispatch (action = apply)
       - name: Terraform Apply
         if: github.event_name == 'workflow_dispatch' && github.event.inputs.action == 'apply'
         run: terraform apply -auto-approve -input=false
 
+      # Destroy all managed infrastructure only when manually triggered (action = destroy)
       - name: Terraform Destroy
         if: github.event_name == 'workflow_dispatch' && github.event.inputs.action == 'destroy'
         run: terraform destroy -auto-approve -input=false
