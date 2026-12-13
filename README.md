@@ -27,6 +27,14 @@ You need:
 - A **Databricks on AWS account** (paid or 14-day trial — *Free Edition does not support AWS VPC workspaces*)
 - A **GitHub repository** with Actions enabled
 
+## AWS Resources Created (`us-east-2`)
+
+With the default `environments/dev/terraform.tfvars` settings (`create_vpc = true`, 2 AZs, `single_nat_gateway = true`, `vpc_endpoints.s3 = true`), Terraform provisions:
+- **Network (`modules/network`):** 1 VPC (`10.0.0.0/16`), 1 Internet Gateway, 1 Security Group, 2 private compute subnets, 2 public NAT subnets, 1 Elastic IP, 1 NAT Gateway, 4 route tables + associations, and 1 S3 Gateway VPC Endpoint.
+- **IAM (`modules/iam`):** 1 cross-account IAM role and inline policy for Databricks EC2 compute.
+- **Storage (`modules/storage`):** 1 root DBFS S3 bucket with versioning, AES256 encryption, public access block, and Databricks bucket policy.
+- **Workspace (`modules/workspace`):** Registers MWS credentials, network, storage, and creates the Databricks workspace.
+
 ---
 
 ## Setup Steps
