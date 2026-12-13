@@ -42,6 +42,7 @@ locals {
   }
 }
 
+# Optional: Create a new VPC and Internet Gateway when create_vpc = true
 resource "aws_vpc" "this" {
   count = var.create_vpc ? 1 : 0
 
@@ -73,6 +74,7 @@ data "aws_internet_gateway" "default" {
   }
 }
 
+# Security group for Databricks compute clusters (self-referencing + required outbound ports)
 resource "aws_security_group" "this" {
   name        = "${var.resource_prefix}-${var.workspace}"
   description = "Security group for Databricks"
@@ -122,6 +124,7 @@ resource "aws_security_group" "this" {
   tags = var.default_tags
 }
 
+# Private subnets where Databricks compute clusters run
 resource "aws_subnet" "databricks_subnets" {
   for_each = local.subnets_map
 
@@ -134,6 +137,7 @@ resource "aws_subnet" "databricks_subnets" {
   })
 }
 
+# Public subnets hosting NAT Gateways for outbound internet access
 resource "aws_subnet" "databricks_nat_subnets" {
   for_each = local.subnets_map
 
@@ -168,6 +172,7 @@ resource "aws_nat_gateway" "databricks_nat_gateways" {
   })
 }
 
+# Route tables: private subnets -> NAT Gateway; NAT subnets -> Internet Gateway
 resource "aws_route_table" "databricks_main_route_tables" {
   for_each = local.subnets_map
 
@@ -212,6 +217,7 @@ resource "aws_route_table_association" "databricks_nat_route_tables_associations
   route_table_id = aws_route_table.databricks_nat_route_tables[each.key].id
 }
 
+# Optional VPC endpoints (S3 Gateway, STS, Kinesis) to keep AWS traffic private
 module "vpc_endpoints" {
   source  = "terraform-aws-modules/vpc/aws//modules/vpc-endpoints"
   version = "~> 5.0"

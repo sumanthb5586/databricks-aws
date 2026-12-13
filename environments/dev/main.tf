@@ -1,3 +1,4 @@
+# 1. Networking: VPC (optional), subnets, NAT gateway(s), security group, VPC endpoints
 module "network" {
   source = "../../modules/network"
 
@@ -12,6 +13,7 @@ module "network" {
   default_tags       = var.default_tags
 }
 
+# 2. IAM: Cross-account role for Databricks compute
 module "iam" {
   source = "../../modules/iam"
 
@@ -21,6 +23,7 @@ module "iam" {
   default_tags          = var.default_tags
 }
 
+# 3. Storage: Root S3 bucket for DBFS and workspace data
 module "storage" {
   source = "../../modules/storage"
 
@@ -29,6 +32,7 @@ module "storage" {
   default_tags     = var.default_tags
 }
 
+# 4. Workspace: Register MWS configs and create the Databricks workspace
 module "workspace" {
   source = "../../modules/workspace"
 
