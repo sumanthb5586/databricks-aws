@@ -1,6 +1,6 @@
 resource_prefix       = "dbx-dev"
 workspace             = "dev-workspace"
-databricks_account_id = "00000000-0000-0000-0000-000000000000" # Replace with your Databricks account UUID
+databricks_account_id = "8c9aaf83-f73a-4f70-b624-82787cfcc0f9"
 aws_region            = "us-east-1"
 create_vpc            = true
 vpc_cidr              = "10.0.0.0/16"
