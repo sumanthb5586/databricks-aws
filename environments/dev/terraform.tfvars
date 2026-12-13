@@ -4,7 +4,7 @@ databricks_account_id = "8c9aaf83-f73a-4f70-b624-82787cfcc0f9"
 aws_region            = "us-east-1"
 create_vpc            = true
 vpc_cidr              = "10.0.0.0/16"
-root_bucket_name      = "dbx-dev-root-storage-bucket" # Must be globally unique
+root_bucket_name      = "sumsusdatabricks" # Must be globally unique
 
 single_nat_gateway = true # Cost-saving for dev; set false in prod for HA
 force_destroy      = true # Convenient for dev; set false in prod
