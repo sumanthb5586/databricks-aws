@@ -34,7 +34,7 @@ Modular Terraform configuration to deploy an AWS Databricks workspace inside a c
 ### 1. Export Credentials
 ```bash
 # AWS credentials (or use an AWS CLI profile)
-export AWS_REGION="us-east-1"
+export AWS_REGION="us-east-2"
 
 # Databricks Account (MWS) Service Principal credentials
 export DATABRICKS_CLIENT_ID="<your-service-principal-client-id>"
@@ -55,10 +55,10 @@ Edit `environments/dev/terraform.tfvars`:
 | :--- | :--- | :--- |
 | `resource_prefix` | `"dbx-dev"` | Prefix for all AWS resource names |
 | `workspace` | `"dev-workspace"` | Databricks workspace name |
-| `aws_region` | `"us-east-1"` | AWS region to deploy into |
+| `aws_region` | `"us-east-2"` | AWS region to deploy into |
 | `create_vpc` | `true` | Set `false` + provide `vpc_id` if using an existing VPC |
 | `vpc_cidr` | `"10.0.0.0/16"` | CIDR block for the new VPC |
-| `subnets` | 2 AZs (`us-east-1a`, `us-east-1b`) | Private + NAT subnet CIDRs inside `vpc_cidr` |
+| `subnets` | 2 AZs (`us-east-2a`, `us-east-2b`) | Private + NAT subnet CIDRs inside `vpc_cidr` |
 | `single_nat_gateway` | `true` | `true` = 1 shared NAT (dev); `false` = 1 per AZ (prod HA) |
 | `force_destroy` | `true` | `true` = easy cleanup (dev); `false` = protect data (prod) |
 | `vpc_endpoints` | `s3 = true` | Optional `sts` and `kinesis-streams` endpoints |

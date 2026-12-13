@@ -1,7 +1,7 @@
 resource_prefix       = "dbx-dev"
 workspace             = "dev-workspace"
 databricks_account_id = "8c9aaf83-f73a-4f70-b624-82787cfcc0f9"
-aws_region            = "us-east-1"
+aws_region            = "us-east-2"
 create_vpc            = true
 vpc_cidr              = "10.0.0.0/16"
 root_bucket_name      = "sumsusdatabricks" # Must be globally unique
@@ -13,12 +13,12 @@ subnets = [
   {
     main_subnet_cidr_block = "10.0.1.0/24"
     nat_subnet_cidr_block  = "10.0.101.0/28"
-    availability_zone      = "us-east-1a"
+    availability_zone      = "us-east-2a"
   },
   {
     main_subnet_cidr_block = "10.0.2.0/24"
     nat_subnet_cidr_block  = "10.0.102.0/28"
-    availability_zone      = "us-east-1b"
+    availability_zone      = "us-east-2b"
   }
 ]
 
