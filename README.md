@@ -63,7 +63,7 @@ Edit `environments/dev/terraform.tfvars`:
 | `force_destroy` | `true` | `true` = easy cleanup (dev); `false` = protect data (prod) |
 | `vpc_endpoints` | `s3 = true` | Optional `sts` and `kinesis-streams` endpoints |
 
-*(Optional)* To use remote state, uncomment and fill in `environments/dev/backend.tf` with your S3 state bucket and DynamoDB lock table.
+*(Optional)* Remote state is configured in `environments/dev/backend.tf` using an S3 bucket with native S3 state locking (`use_lockfile = true`, requires Terraform `>= 1.10`).
 
 ### 3. Initialize, Plan, and Apply
 ```bash
@@ -81,7 +81,9 @@ cp -r environments/dev environments/prod
 ```
 
 ## CI/CD (GitHub Actions)
-`.github/workflows/terraform.yml` runs `fmt`, `validate`, and `plan` on pull requests to `main`, and `apply` on pushes to `main`. Configure these GitHub repository secrets:
-* `AWS_ROLE_ARN`
-* `DATABRICKS_CLIENT_ID`
-* `DATABRICKS_CLIENT_SECRET`
+`.github/workflows/terraform.yml` runs `fmt`, `validate`, and `plan` on pull requests and pushes to `main`. `apply` and `destroy` only run when manually triggered via **Actions → Terraform CI/CD → Run workflow** (`workflow_dispatch`).
+
+Configure these GitHub repository secrets:
+* `AWS_ROLE_ARN` (IAM role with GitHub OIDC trust policy)
+* `DATABRICKS_CLIENT_ID` (Account-level Service Principal with Account Admin role)
+* `DATABRICKS_CLIENT_SECRET` (OAuth secret with `all-apis` scope)
