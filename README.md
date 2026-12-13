@@ -42,7 +42,7 @@ aws iam create-open-id-connect-provider \
   --thumbprint-list 6938fd4d98bab03faadb97b34396831e3780aea1 1c58a3a8518e8759bf075b76b750d4f2df264fcd
 ```
 
-2. **Create the IAM role** (replace `<AWS_ACCOUNT_ID>`, `<GITHUB_OWNER>`, and `<REPO_NAME>`):
+2. **Create the IAM role** (replace `<AWS_ACCOUNT_ID>`, `<GITHUB_OWNER>`, `<OWNER_ID>`, `<REPO_NAME>`, and `<REPO_ID>` — or use `"repo:<GITHUB_OWNER>*<REPO_NAME>*:*"` to match both formats):
 ```bash
 aws iam create-role \
   --role-name databricks-aws-github-oidc-role \
@@ -60,13 +60,17 @@ aws iam create-role \
             "token.actions.githubusercontent.com:aud": "sts.amazonaws.com"
           },
           "StringLike": {
-            "token.actions.githubusercontent.com:sub": "repo:<GITHUB_OWNER>/<REPO_NAME>:*"
+            "token.actions.githubusercontent.com:sub": [
+              "repo:<GITHUB_OWNER>/<REPO_NAME>:*",
+              "repo:<GITHUB_OWNER>@<OWNER_ID>/<REPO_NAME>@<REPO_ID>:*"
+            ]
           }
         }
       }
     ]
   }'
 ```
+*(To look up `<OWNER_ID>` and `<REPO_ID>`, open `https://api.github.com/repos/<GITHUB_OWNER>/<REPO_NAME>`.)*
 
 3. **Attach permissions** to the role:
 ```bash
