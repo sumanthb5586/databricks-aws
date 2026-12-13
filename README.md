@@ -1,16 +1,16 @@
 # Databricks AWS Workspace (Custom VPC)
 
-Modular Terraform configuration to deploy an AWS Databricks workspace inside a customer-managed VPC.
+Modular Terraform configuration to deploy an AWS Databricks workspace inside a customer-managed VPC, automated via GitHub Actions (`.github/workflows/terraform.yml`).
 
 ## Structure
 
 ```text
 .
 ├── .github/workflows/
-│   └── terraform.yml        # GitHub Actions CI/CD (fmt, validate, plan, apply)
+│   └── terraform.yml        # GitHub Actions CI/CD (fmt, validate, plan, apply, destroy)
 ├── modules/
-│   ├── network/             # Subnets, NAT Gateways, route tables, SG, VPC endpoints
-│   ├── iam/                 # Cross-account IAM role & policy
+│   ├── network/             # VPC, subnets, NAT Gateways, route tables, SG, VPC endpoints
+│   ├── iam/                 # Cross-account IAM role & policy for Databricks compute
 │   ├── storage/             # Root DBFS S3 bucket, versioning, encryption, public access block
 │   └── workspace/           # Databricks MWS credentials, network, storage, workspace
 └── environments/
@@ -24,33 +24,91 @@ Modular Terraform configuration to deploy an AWS Databricks workspace inside a c
 
 ## Prerequisites
 
-1. **Terraform** `>= 1.1.2` installed.
-2. **AWS CLI** configured with permissions to create IAM, S3, VPC subnets, NAT Gateways, EIPs, and Security Groups.
-3. **AWS VPC**: By default (`create_vpc = true` in `environments/dev/terraform.tfvars`), Terraform creates a new VPC (`10.0.0.0/16`) and Internet Gateway. If you want to use an existing VPC instead, set `create_vpc = false` and provide `vpc_id`.
-4. **Databricks Account** (Admin access) and a **Service Principal** (Client ID & Client Secret) for MWS authentication.
+1. **AWS Account** with permissions to create IAM, S3, VPC, subnets, NAT Gateways, EIPs, and Security Groups.
+2. **Databricks on AWS Account** (paid or 14-day free trial — *Databricks Free Edition does not support MWS custom-VPC provisioning*).
+3. **GitHub Repository** with Actions enabled.
 
-## Step-by-Step Deployment
+---
 
-### 1. Export Credentials
+## Step-by-Step Setup (GitHub Actions)
+
+### 1. Create the AWS OIDC Provider & IAM Role
+GitHub Actions authenticates to AWS via OIDC (`sts:AssumeRoleWithWebIdentity`) with no static AWS keys.
+
 ```bash
-# AWS credentials (or use an AWS CLI profile)
-export AWS_REGION="us-east-2"
+# 1a. Create the GitHub OIDC identity provider (once per AWS account)
+aws iam create-open-id-connect-provider \
+  --url https://token.actions.githubusercontent.com \
+  --client-id-list sts.amazonaws.com \
+  --thumbprint-list 6938fd4d98bab03faadb97b34396831e3780aea1 1c58a3a8518e8759bf075b76b750d4f2df264fcd
 
-# Databricks Account (MWS) Service Principal credentials
-export DATABRICKS_CLIENT_ID="<your-service-principal-client-id>"
-export DATABRICKS_CLIENT_SECRET="<your-service-principal-client-secret>"
+# 1b. Create the IAM role with a trust policy scoped to your GitHub repository
+aws iam create-role \
+  --role-name databricks-aws-github-oidc-role \
+  --assume-role-policy-document '{
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Effect": "Allow",
+        "Principal": {
+          "Federated": "arn:aws:iam::<AWS_ACCOUNT_ID>:oidc-provider/token.actions.githubusercontent.com"
+        },
+        "Action": "sts:AssumeRoleWithWebIdentity",
+        "Condition": {
+          "StringEquals": {
+            "token.actions.githubusercontent.com:aud": "sts.amazonaws.com"
+          },
+          "StringLike": {
+            "token.actions.githubusercontent.com:sub": "repo:<GITHUB_OWNER>/<REPO_NAME>:*"
+          }
+        }
+      }
+    ]
+  }'
+
+# 1c. Attach permissions (AdministratorAccess or scoped policy for VPC/IAM/S3)
+aws iam attach-role-policy \
+  --role-name databricks-aws-github-oidc-role \
+  --policy-arn arn:aws:iam::aws:policy/AdministratorAccess
 ```
 
-### 2. Configure the Environment
-Edit `environments/dev/terraform.tfvars`:
+> **Note:** If your GitHub account includes numeric owner/repo IDs in the OIDC `sub` claim (e.g., `repo:<owner>@<owner_id>/<repo>@<repo_id>:ref:refs/heads/main`), add that pattern to `token.actions.githubusercontent.com:sub` as well.
 
-#### Required Inputs (Must Change)
+### 2. Create the S3 Remote State Bucket
+Create the S3 bucket referenced in `environments/dev/backend.tf` (in `us-east-2`). Native S3 state locking (`use_lockfile = true`) is enabled and requires Terraform `>= 1.10`.
+
+```bash
+aws s3api create-bucket \
+  --bucket <YOUR_STATE_BUCKET_NAME> \
+  --region us-east-2 \
+  --create-bucket-configuration LocationConstraint=us-east-2
+```
+
+### 3. Create a Databricks Account-Level Service Principal
+1. Sign in to the **Databricks Account Console** (`https://accounts.cloud.databricks.com`).
+2. Go to **User management → Service principals → Add service principal**.
+3. Assign the **Account Admin** role to the service principal.
+4. Generate an **OAuth secret** (with `all-apis` scope) and copy the **Client ID** and **Client Secret**.
+
+### 4. Configure GitHub Repository Secrets
+In **Settings → Secrets and variables → Actions → Repository secrets**, add:
+
+| Secret | Value |
+| :--- | :--- |
+| `AWS_ROLE_ARN` | `arn:aws:iam::<AWS_ACCOUNT_ID>:role/databricks-aws-github-oidc-role` |
+| `DATABRICKS_CLIENT_ID` | Service Principal Client ID |
+| `DATABRICKS_CLIENT_SECRET` | Service Principal OAuth Secret |
+
+### 5. Configure `environments/dev/terraform.tfvars` & `backend.tf`
+Update `environments/dev/backend.tf` with your S3 state bucket name, and update `environments/dev/terraform.tfvars`:
+
+#### Required Inputs
 | Variable | Description | Where to Get It |
 | :--- | :--- | :--- |
 | `databricks_account_id` | Your Databricks Account UUID | Databricks Account Console (`accounts.cloud.databricks.com`) |
-| `root_bucket_name` | Globally unique S3 bucket name | Choose any unique lowercase name (e.g., `myorg-dbx-dev-root`) |
+| `root_bucket_name` | Globally unique S3 bucket name for DBFS | Any unique lowercase name (e.g., `myorg-dbx-dev-root`) |
 
-#### Pre-Configured Inputs (Have Working Defaults)
+#### Pre-Configured Inputs
 | Variable | Default | Notes |
 | :--- | :--- | :--- |
 | `resource_prefix` | `"dbx-dev"` | Prefix for all AWS resource names |
@@ -63,27 +121,23 @@ Edit `environments/dev/terraform.tfvars`:
 | `force_destroy` | `true` | `true` = easy cleanup (dev); `false` = protect data (prod) |
 | `vpc_endpoints` | `s3 = true` | Optional `sts` and `kinesis-streams` endpoints |
 
-*(Optional)* Remote state is configured in `environments/dev/backend.tf` using an S3 bucket with native S3 state locking (`use_lockfile = true`, requires Terraform `>= 1.10`).
+### 6. Run the Pipeline in GitHub Actions
+`.github/workflows/terraform.yml` runs automatically and safely:
+1. **Push or PR to `main`:** Runs `terraform fmt -check`, `init`, `validate`, and `plan` only (never auto-applies).
+2. **Apply:** After reviewing the plan, go to **Actions → Terraform CI/CD → Run workflow**, select **`apply`**, and run.
+3. **Destroy:** To tear down all resources and avoid ongoing AWS NAT Gateway charges, run **Actions → Terraform CI/CD → Run workflow** and select **`destroy`**.
 
-### 3. Initialize, Plan, and Apply
+---
+
+## Local Execution (Optional)
+
 ```bash
+export AWS_REGION="us-east-2"
+export DATABRICKS_CLIENT_ID="<your-service-principal-client-id>"
+export DATABRICKS_CLIENT_SECRET="<your-service-principal-client-secret>"
+
 cd environments/dev
 terraform init
 terraform plan
 terraform apply
 ```
-
-### 4. Adding More Environments (e.g., `staging`, `prod`)
-```bash
-cp -r environments/dev environments/prod
-# Update environments/prod/terraform.tfvars (set single_nat_gateway = false, force_destroy = false)
-# Update environments/prod/backend.tf with a separate state key
-```
-
-## CI/CD (GitHub Actions)
-`.github/workflows/terraform.yml` runs `fmt`, `validate`, and `plan` on pull requests and pushes to `main`. `apply` and `destroy` only run when manually triggered via **Actions → Terraform CI/CD → Run workflow** (`workflow_dispatch`).
-
-Configure these GitHub repository secrets:
-* `AWS_ROLE_ARN` (IAM role with GitHub OIDC trust policy)
-* `DATABRICKS_CLIENT_ID` (Account-level Service Principal with Account Admin role)
-* `DATABRICKS_CLIENT_SECRET` (OAuth secret with `all-apis` scope)
